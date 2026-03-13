@@ -1,0 +1,1617 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>破译石头上的先秦代码 | Decoding the Stones</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /* --- 1. 基础设计系统与变量 --- */
+        :root {
+            --bg-paper: #f4f1ea;
+            --text-ink: #2c2c2c;
+            --accent-cinnabar: #c1272d;
+            --border-color: #dcd6cb;
+            --font-serif: "Noto Serif SC", "Songti SC", "SimSun", "Times New Roman", serif;
+            --transition-smooth: all 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background-color: var(--bg-paper);
+            color: var(--text-ink);
+            font-family: var(--font-serif);
+            line-height: 1.8;
+            overflow-x: hidden;
+            background-image: url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M11 18c3.866 0 7-3.134 7-7s-3.134-7-7-7-7 3.134-7 7 3.134 7 7 7zm48 25c3.866 0 7-3.134 7-7s-3.134-7-7-7-7 3.134-7 7 3.134 7 7 7zm-43-7c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zm63 31c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3z' fill='%23ccc' fill-opacity='0.1' fill-rule='evenodd'/%3E%3C/svg%3E");
+        }
+
+        h1, h2, h3, h4 { font-weight: 700; letter-spacing: 0.05em; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 5rem 2rem; }
+        .section-label { color: var(--accent-cinnabar); font-size: 0.9rem; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 1rem; display: block; font-weight: bold; }
+
+        /* --- 2. 语言切换逻辑 (CSS i18n) --- */
+        body.lang-zh .en { display: none !important; }
+        body.lang-en .zh { display: none !important; }
+
+        /* --- Navigation Bar --- */
+        .top-nav {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 999;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(10px);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 2rem;
+            height: 50px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .nav-links {
+            display: flex;
+            gap: 0.2rem;
+            flex-wrap: wrap;
+        }
+        .nav-links a {
+            color: #ccc;
+            text-decoration: none;
+            font-size: 0.82rem;
+            padding: 4px 10px;
+            border-radius: 3px;
+            transition: var(--transition-smooth);
+            white-space: nowrap;
+        }
+        .nav-links a:hover {
+            color: #fff;
+            background: rgba(193,39,45,0.5);
+        }
+        .lang-toggle-btn {
+            background: rgba(255,255,255,0.15);
+            backdrop-filter: blur(5px);
+            color: #fff;
+            border: 1px solid rgba(255,255,255,0.3);
+            padding: 5px 14px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-family: sans-serif;
+            font-size: 0.85rem;
+            letter-spacing: 1px;
+            transition: var(--transition-smooth);
+            flex-shrink: 0;
+        }
+        .lang-toggle-btn:hover { background: var(--accent-cinnabar); border-color: var(--accent-cinnabar); }
+
+        /* --- 3. 首屏视差 (Hero) --- */
+        .hero { height: 100vh; position: relative; display: flex; align-items: center; justify-content: center; text-align: center; color: #fff; overflow: hidden; margin-top: 50px; }
+        .hero-bg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-image: url('00000103.jpg'); background-size: cover; background-position: center; z-index: -1; filter: brightness(0.4) sepia(0.3); transform: scale(1.05); transition: filter 0.1s ease-out; }
+        .hero-content { z-index: 2; padding: 3rem; border: 1px solid rgba(255,255,255,0.3); background: rgba(0,0,0,0.6); backdrop-filter: blur(8px); max-width: 800px; animation: fadeIn 1.5s ease-out forwards; }
+        .hero h1 { font-size: 3.2rem; text-shadow: 0 4px 10px rgba(0,0,0,0.5); margin-bottom: 10px;}
+        .hero h2 { font-size: 1.3rem; font-weight: normal; color: #ddd; margin-bottom: 0.5rem; }
+        .hero p { font-size: 1rem; color: #ccc; border-top: 1px solid var(--accent-cinnabar); padding-top: 1rem; margin-top: 1.5rem; }
+
+        .video-section {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 2rem;
+            position: relative;
+            z-index: 2;
+        }
+
+
+        /* --- 4. 白色卡片区 --- */
+        .card-section {
+            background: #fff;
+            padding: 4rem;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+            margin-bottom: 4rem;
+        }
+        .card-section .section-header {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+        .card-section .section-header h2 {
+            font-size: 2rem;
+            line-height: 1.4;
+        }
+
+        /* --- Info Tables --- */
+        .info-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 2rem 0;
+            font-size: 0.95rem;
+        }
+        .info-table th, .info-table td {
+            padding: 0.8rem 1rem;
+            border-bottom: 1px solid var(--border-color);
+            text-align: left;
+            vertical-align: top;
+        }
+        .info-table th {
+            background: #faf8f5;
+            font-weight: 700;
+            width: 25%;
+            color: var(--accent-cinnabar);
+        }
+
+        /* --- Content Block --- */
+        .content-block {
+            margin: 2.5rem 0;
+        }
+        .content-block h3 {
+            font-size: 1.3rem;
+            color: var(--accent-cinnabar);
+            margin-bottom: 1rem;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 0.5rem;
+        }
+        .content-block p {
+            font-size: 1.05rem;
+            text-align: justify;
+            line-height: 1.8;
+            color: #444;
+            margin-bottom: 1rem;
+        }
+
+        /* --- Comparison Table --- */
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 2rem 0;
+            font-size: 0.9rem;
+        }
+        .comparison-table th, .comparison-table td {
+            padding: 0.7rem 1rem;
+            border: 1px solid var(--border-color);
+            text-align: left;
+            vertical-align: top;
+        }
+        .comparison-table th {
+            background: var(--accent-cinnabar);
+            color: #fff;
+            font-weight: 700;
+        }
+        .comparison-table td:first-child {
+            font-weight: 700;
+            background: #faf8f5;
+        }
+
+        /* --- Author identities narrative --- */
+        .identity-block {
+            margin: 1.5rem 0;
+            padding: 1.5rem;
+            border-left: 4px solid var(--accent-cinnabar);
+            background: #faf8f5;
+        }
+        .identity-block strong {
+            color: var(--accent-cinnabar);
+        }
+        .identity-block p {
+            font-size: 1.05rem;
+            line-height: 1.8;
+            color: #444;
+            text-align: justify;
+        }
+
+        /* --- Fieldwork route list --- */
+        .fieldwork-list {
+            list-style: none;
+            padding: 0;
+            margin: 1.5rem 0;
+        }
+        .fieldwork-list li {
+            padding: 1rem 1.5rem;
+            margin-bottom: 0.5rem;
+            background: #faf8f5;
+            border-left: 3px solid var(--accent-cinnabar);
+            font-size: 1rem;
+            line-height: 1.6;
+        }
+        .fieldwork-list li strong {
+            color: var(--accent-cinnabar);
+        }
+
+        /* --- 5. 历史时间线排版 --- */
+        .timeline-section { margin-bottom: 2rem; position: relative; padding: 2rem 0; }
+        .timeline-container { position: relative; max-width: 800px; margin: 0 auto; }
+        .timeline-container::after { content: ''; position: absolute; width: 2px; background: var(--accent-cinnabar); top: 0; bottom: 0; left: 50%; margin-left: -1px; }
+        .timeline-item { padding: 10px 40px; position: relative; background: inherit; width: 50%; }
+        .timeline-item.left { left: 0; text-align: right; }
+        .timeline-item.right { left: 50%; }
+        .timeline-item::after { content: ''; position: absolute; width: 16px; height: 16px; right: -8px; background-color: var(--bg-paper); border: 3px solid var(--accent-cinnabar); top: 15px; border-radius: 50%; z-index: 1; }
+        .timeline-item.right::after { left: -8px; }
+        .timeline-content { padding: 1.5rem; background: #fff; border: 1px solid var(--border-color); border-radius: 4px; box-shadow: 0 4px 15px rgba(0,0,0,0.03); }
+        .timeline-year { font-size: 1.5rem; font-weight: bold; color: var(--accent-cinnabar); margin-bottom: 0.5rem; }
+        .timeline-text { font-size: 0.95rem; color: #555; text-align: justify;}
+        .timeline-era { font-size: 0.85rem; color: #888; margin-top: 0.8rem; padding-top: 0.8rem; border-top: 1px dashed var(--border-color); font-style: italic; }
+
+        /* Highlighted timeline items */
+        .timeline-item.highlight .timeline-content {
+            border: 2px solid var(--accent-cinnabar);
+            background: #fffaf9;
+        }
+        .timeline-item.highlight::after {
+            width: 22px;
+            height: 22px;
+            right: -11px;
+            background-color: var(--accent-cinnabar);
+            border-color: var(--accent-cinnabar);
+        }
+        .timeline-item.right.highlight::after { left: -11px; }
+
+        /* Posthumous section */
+        .posthumous-section {
+            max-width: 800px;
+            margin: 3rem auto;
+            padding: 2rem;
+            background: #fff;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+        }
+        .posthumous-section h3 {
+            font-size: 1.3rem;
+            color: var(--accent-cinnabar);
+            margin-bottom: 1.5rem;
+            text-align: center;
+        }
+        .posthumous-item {
+            display: flex;
+            gap: 1.5rem;
+            margin-bottom: 1rem;
+            align-items: baseline;
+        }
+        .posthumous-year {
+            font-weight: bold;
+            color: var(--accent-cinnabar);
+            min-width: 60px;
+            font-size: 1.1rem;
+        }
+
+        /* --- 6. 宏观叙事区 / Grid layout --- */
+        .grid-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 4rem; align-items: center; margin-bottom: 4rem;}
+        .img-wrapper { position: relative; }
+        .img-wrapper img { width: 100%; border: 6px solid #fff; box-shadow: 10px 10px 30px rgba(0,0,0,0.1); }
+        .text-block h2 { font-size: 2rem; margin-bottom: 1.5rem; line-height: 1.3; }
+        .text-block p { margin-bottom: 1.5rem; text-align: justify; font-size: 1.05rem; }
+
+        .seal-hotspot { position: absolute; top: 2%; left: 42%; width: 15%; aspect-ratio: 1/1; border: 2px solid var(--accent-cinnabar); border-radius: 50%; cursor: pointer; animation: pulse 2s infinite; }
+        .seal-tooltip { position: absolute; bottom: 120%; left: 50%; transform: translateX(-50%); background: var(--text-ink); color: #fff; padding: 1.5rem; width: 300px; font-size: 0.95rem; opacity: 0; visibility: hidden; transition: var(--transition-smooth); text-align: left; pointer-events: none; z-index: 10; box-shadow: 0 10px 20px rgba(0,0,0,0.3); }
+        .seal-hotspot:hover .seal-tooltip { opacity: 1; visibility: visible; bottom: 110%; }
+
+        /* --- Holdings section --- */
+        .holdings-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin: 2rem 0;
+        }
+        .holdings-country {
+            margin-bottom: 1.5rem;
+        }
+        .holdings-country h4 {
+            font-size: 1.1rem;
+            color: var(--accent-cinnabar);
+            margin-bottom: 0.8rem;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 0.3rem;
+        }
+        .holdings-country ol {
+            padding-left: 1.5rem;
+        }
+        .holdings-country li {
+            font-size: 0.92rem;
+            line-height: 1.7;
+            color: #555;
+            margin-bottom: 0.3rem;
+        }
+        .library-screenshot {
+            width: 100%;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            margin: 2rem 0;
+        }
+
+        /* --- 7. 考据工作台 --- */
+        .workspace { background: #e8e4dc; padding: 5rem 0; border-top: 1px solid var(--border-color); }
+
+        /* --- 8. 猜字小游戏 --- */
+        .minigame-section { background: var(--text-ink); color: #fff; padding: 6rem 2rem; text-align: center; }
+        .game-card { max-width: 800px; margin: 0 auto; background: rgba(255,255,255,0.03); padding: 3rem; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; }
+        .game-img-wrapper { position: relative; display: inline-block; overflow: hidden; border-radius: 4px; margin-bottom: 2.5rem; background: #000; line-height: 0; }
+        .game-img { max-height: 380px; display: block; filter: contrast(1.2); width: auto; }
+        .target-box { position: absolute; border: 3px solid var(--accent-cinnabar); box-shadow: 0 0 0 9999px rgba(0,0,0,0.65); border-radius: 4px; transition: all 0.5s ease; pointer-events: none; z-index: 5; }
+        .options-grid { display: flex; justify-content: center; gap: 1.5rem; margin-bottom: 2rem; flex-wrap: wrap;}
+        .btn-option { background: transparent; border: 2px solid #fff; color: #fff; padding: 1rem 2.5rem; font-size: 1.5rem; font-family: var(--font-serif); cursor: pointer; transition: var(--transition-smooth); border-radius: 4px; }
+        .btn-option:hover { background: rgba(255,255,255,0.1); }
+        .btn-option.correct { background: var(--accent-cinnabar); border-color: var(--accent-cinnabar); }
+        .btn-option.wrong { background: #555; border-color: #555; color: #999; animation: shake 0.5s; pointer-events: none; }
+        .resolution-panel { background: #fff; color: var(--text-ink); padding: 2rem; border-radius: 4px; border-left: 5px solid var(--accent-cinnabar); display: none; text-align: left; animation: fadeIn 0.5s; margin-top: 2rem; }
+        .next-btn { margin-top: 1rem; background: var(--text-ink); color: #fff; border: none; padding: 0.8rem 2rem; cursor: pointer; font-size: 1.1rem;}
+
+        /* --- 9. Why It Matters --- */
+        .significance-section {
+            background: #fff;
+            padding: 5rem 2rem;
+            border-top: 1px solid var(--border-color);
+        }
+        .significance-body {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        .significance-body .sig-block {
+            margin-bottom: 2rem;
+        }
+        .significance-body .sig-block strong {
+            color: var(--accent-cinnabar);
+        }
+        .significance-body p {
+            font-size: 1.1rem;
+            line-height: 1.9;
+            text-align: justify;
+            color: #444;
+            margin-bottom: 1rem;
+        }
+        .closing-quote {
+            font-size: 1.4rem;
+            line-height: 1.7;
+            text-align: center;
+            color: var(--accent-cinnabar);
+            padding: 3rem 2rem;
+            border-top: 2px solid var(--accent-cinnabar);
+            border-bottom: 2px solid var(--accent-cinnabar);
+            margin-top: 3rem;
+            font-style: italic;
+            max-width: 700px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        /* --- 10. Footer --- */
+        .site-footer {
+            text-align: center;
+            padding: 3rem 2rem;
+            background: #111;
+            color: #777;
+            font-size: 0.9rem;
+            line-height: 1.9;
+        }
+        .site-footer a {
+            color: var(--accent-cinnabar);
+            text-decoration: none;
+        }
+        .sources-list {
+            max-width: 700px;
+            margin: 0 auto 2rem;
+            text-align: left;
+            list-style: decimal;
+            padding-left: 2rem;
+        }
+        .sources-list li {
+            margin-bottom: 0.3rem;
+            font-size: 0.85rem;
+        }
+        .footer-nav {
+            margin-top: 1.5rem;
+            padding-top: 1rem;
+            border-top: 1px solid #222;
+        }
+        .footer-nav a {
+            color: #888;
+            text-decoration: none;
+            margin: 0 0.5rem;
+            font-size: 0.85rem;
+        }
+        .footer-nav a:hover { color: var(--accent-cinnabar); }
+
+        /* --- OCR Comparison Section --- */
+        .ocr-section {
+            background: var(--bg-paper);
+            padding: 5rem 2rem;
+            border-top: 1px solid var(--border-color);
+        }
+        .ocr-body {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        .ocr-comparison-img {
+            width: 100%;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 8px 30px rgba(0,0,0,0.1);
+            margin: 2.5rem 0;
+            border-radius: 4px;
+        }
+        .ocr-question {
+            font-size: 1.6rem;
+            font-weight: 700;
+            color: var(--accent-cinnabar);
+            text-align: center;
+            margin: 2rem 0;
+            line-height: 1.5;
+        }
+        .ocr-text {
+            font-size: 1.1rem;
+            line-height: 1.9;
+            color: #444;
+            text-align: justify;
+            margin-bottom: 1.5rem;
+        }
+        .ocr-highlight {
+            background: #fff8e1;
+            border-left: 4px solid var(--accent-cinnabar);
+            padding: 1.5rem 2rem;
+            margin: 2rem 0;
+            font-size: 1.1rem;
+            line-height: 1.8;
+        }
+
+        /* --- Animations --- */
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-10px); } 50% { transform: translateX(10px); } 75% { transform: translateX(-10px); } }
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(193, 39, 45, 0.7); } 70% { box-shadow: 0 0 0 15px rgba(193, 39, 45, 0); } 100% { box-shadow: 0 0 0 0 rgba(193, 39, 45, 0); } }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* --- Responsive --- */
+        @media (max-width: 900px) {
+            .top-nav { flex-direction: column; height: auto; padding: 8px 1rem; gap: 4px; }
+            .nav-links { justify-content: center; }
+            .hero { margin-top: 80px; }
+            .hero h1 { font-size: 2rem; }
+            .hero h2 { font-size: 1.1rem; }
+            .card-section { padding: 2rem 1.5rem; }
+            .grid-layout, .holdings-grid { grid-template-columns: 1fr; }
+
+            .timeline-item { width: 100%; padding-left: 70px; padding-right: 25px; }
+            .timeline-item.left, .timeline-item.right { left: 0; text-align: left; }
+            .timeline-container::after { left: 31px; }
+            .timeline-item.left::after, .timeline-item.right::after { left: 21px; }
+            .timeline-item.highlight.left::after, .timeline-item.highlight.right::after { left: 18px; }
+            .closing-quote { font-size: 1.1rem; }
+        }
+    </style>
+</head>
+<body class="lang-zh">
+
+<!-- ==================== MODULE 0: NAVIGATION ==================== -->
+<nav class="top-nav">
+    <div class="nav-links">
+        <span class="zh">
+            <a href="#book">书籍</a><a href="#author">作者</a><a href="#timeline">年表</a><a href="#structure">体系</a><a href="#provenance">流转</a><a href="#workspace">工作台</a><a href="#game">猜字</a><a href="#significance">意义</a>
+        </span>
+        <span class="en">
+            <a href="#book">Book</a><a href="#author">Author</a><a href="#timeline">Timeline</a><a href="#structure">Structure</a><a href="#provenance">Provenance</a><a href="#workspace">Workspace</a><a href="#game">Game</a><a href="#significance">Significance</a>
+        </span>
+    </div>
+    <button class="lang-toggle-btn" id="langToggleBtn" onclick="toggleLanguage()">English</button>
+</nav>
+
+<!-- ==================== MODULE 1: HERO ==================== -->
+<header class="hero">
+    <div class="hero-bg" id="heroBg"></div>
+    <div class="hero-content">
+        <h1>
+            <span class="zh">破译石头上的先秦代码</span>
+            <span class="en">Decoding the Stones</span>
+        </h1>
+        <h2>
+            <span class="zh">晚清金石学巨著《奇觚室樂石文述》</span>
+            <span class="en">Liu Xinyuan's Epigraphic Masterwork: Qi Gu Shi Yue Shi Wen Shu</span>
+        </h2>
+        <p>
+            <span class="zh">清写刻本 · 四十卷 · 已知全球仅检索到11部藏本</span>
+            <span class="en">Qing woodblock edition · 40 volumes · Only 11 confirmed holdings found worldwide</span>
+        </p>
+    </div>
+</header>
+
+<!-- Video embed section -->
+<div style="background: #1a1a1a; padding: 3rem 0;">
+    <div class="video-section">
+        <h3 style="color: #fff; text-align: center; font-size: 1.3rem; margin-bottom: 0.5rem; letter-spacing: 1px;">
+            <span class="zh">五分钟了解这本书</span>
+            <span class="en">This Book in Five Minutes</span>
+        </h3>
+        <p style="color: #777; text-align: center; font-size: 0.9rem; margin-bottom: 1.5rem;">
+            <span class="zh">一部晚清金石学巨著的前世今生</span>
+            <span class="en">The Past and Present of a Late-Qing Epigraphic Masterwork</span>
+        </p>
+        <div id="yt-player-wrap" style="position: relative; border-radius: 8px; overflow: hidden; margin-bottom: 1.2rem; aspect-ratio: 16/9; background: #000; cursor: pointer;" onclick="(function(el){var iframe=document.createElement('iframe');iframe.src='https://www.youtube-nocookie.com/embed/P-iunn3YEno?autoplay=1&rel=0';iframe.style.cssText='position:absolute;top:0;left:0;width:100%;height:100%;border:none;';iframe.allow='autoplay;encrypted-media';iframe.allowFullscreen=true;el.innerHTML='';el.appendChild(iframe);el.style.cursor='default';el.onclick=null;})(this)">
+            <img src="https://img.youtube.com/vi/P-iunn3YEno/maxresdefault.jpg" alt="Video thumbnail" style="width: 100%; height: 100%; object-fit: cover; opacity: 0.75; transition: opacity 0.3s;"
+                 onerror="this.src='00000003.jpg'" onmouseenter="this.style.opacity='0.9'" onmouseleave="this.style.opacity='0.75'">
+            <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 80px; height: 80px; background: rgba(193,39,45,0.9); border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 20px rgba(0,0,0,0.5); transition: transform 0.3s;">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="#fff"><polygon points="8,5 19,12 8,19"/></svg>
+            </div>
+            <div style="position: absolute; bottom: 0; left: 0; right: 0; padding: 1.5rem; background: linear-gradient(transparent, rgba(0,0,0,0.8)); text-align: center;">
+                <span style="color: #fff; font-size: 0.95rem; letter-spacing: 0.5px;">
+                    <span class="zh">点击播放视频</span>
+                    <span class="en">Click to Play</span>
+                </span>
+            </div>
+        </div>
+        <p style="color: #999; font-size: 0.75rem; text-align: center; margin-top: -0.5rem; margin-bottom: 0.8rem;">
+            <span class="zh">无法播放？<a href="https://youtu.be/P-iunn3YEno" target="_blank" rel="noopener" style="color: var(--accent-cinnabar);">在 YouTube 打开</a></span>
+            <span class="en">Not loading? <a href="https://youtu.be/P-iunn3YEno" target="_blank" rel="noopener" style="color: var(--accent-cinnabar);">Open on YouTube</a></span>
+        </p>
+        <p style="color: #666; font-size: 0.8rem; text-align: center; line-height: 1.6;">
+            <span class="zh">* 本视频由 NotebookLM 基于笔者提供的研究资料自动生成。由于系统限制，部分中文背景信息和发音可能不完全准确，仅供了解参考。</span>
+            <span class="en">* This video was generated by NotebookLM based on research materials provided by the author. Due to system limitations, some Chinese background information and pronunciations may not be fully accurate. For reference only.</span>
+        </p>
+    </div>
+</div>
+
+<!-- ==================== MODULE 2: THE BOOK ==================== -->
+<div class="container">
+    <section id="book" class="card-section">
+        <div class="section-header">
+            <span class="section-label">
+                <span class="zh">文献档案</span>
+                <span class="en">The Book</span>
+            </span>
+            <h2>
+                <span class="zh">一部用毛笔写成的碑刻百科全书</span>
+                <span class="en">An Encyclopedia of Stone Inscriptions, Written by Brush</span>
+            </h2>
+        </div>
+
+        <!-- Bibliographic Table -->
+        <table class="info-table">
+            <tr>
+                <th><span class="zh">全名</span><span class="en">Full Title</span></th>
+                <td><span class="zh">奇觚室樂石文述</span><span class="en">Qi Gu Shi Yue Shi Wen Shu</span></td>
+            </tr>
+            <tr>
+                <th><span class="zh">作者</span><span class="en">Author</span></th>
+                <td><span class="zh">刘心源（字幼丹，号夔叟，1848–1915）</span><span class="en">Liu Xinyuan (courtesy name Youdan, 1848–1915)</span></td>
+            </tr>
+            <tr>
+                <th><span class="zh">卷数</span><span class="en">Volumes</span></th>
+                <td><span class="zh">四十卷</span><span class="en">40 volumes</span></td>
+            </tr>
+            <tr>
+                <th><span class="zh">版本</span><span class="en">Edition</span></th>
+                <td><span class="zh">清写刻本（手写上版刻印）</span><span class="en">Qing dynasty woodblock edition (hand-written onto blocks)</span></td>
+            </tr>
+            <tr>
+                <th><span class="zh">学科</span><span class="en">Subject</span></th>
+                <td><span class="zh">金石学 · 石刻文字类</span><span class="en">Epigraphy · Stone inscription studies</span></td>
+            </tr>
+            <tr>
+                <th><span class="zh">已知馆藏</span><span class="en">Known Holdings</span></th>
+                <td><span class="zh">已检索到11家机构</span><span class="en">11 institutions confirmed</span></td>
+            </tr>
+        </table>
+
+        <!-- 乐石 definition -->
+        <div class="content-block">
+            <h3><span class="zh">"乐石"释义</span><span class="en">The Meaning of "Yue Shi"</span></h3>
+            <p>
+                <span class="zh">"乐石"是碑石的雅称。古人以"金"指青铜器，以"石"指碑刻。"乐石"一词出自汉代，后泛指一切碑刻石质文物。因此《乐石文述》就是对历代碑刻石文的考释汇编——从先秦石鼓文到汉碑、魏碑，涵盖中国两千余年的石刻传统。</span>
+                <span class="en">"Yue shi" (樂石) is a classical Chinese term for stele stones. In traditional Chinese scholarship, "gold" (金) refers to bronze vessels and "stone" (石) to carved inscriptions. The term dates to the Han dynasty and broadly covers all stone-carved textual artifacts. Thus Yue Shi Wen Shu is a comprehensive commentary on stone inscriptions spanning over two millennia — from the pre-Qin Stone Drums to Han and Wei dynasty steles.</span>
+            </p>
+        </div>
+
+        <!-- 奇觚 definition -->
+        <div class="content-block">
+            <h3><span class="zh">"奇觚"释义</span><span class="en">The Meaning of "Qi Gu"</span></h3>
+            <p>
+                <span class="zh">"奇觚"二字点明了这部书的选材特色。"觚"是古代一种棱角分明的酒器，引申为奇字、异体。刘心源专门收录、考释那些非碑帖主流的奇异石刻——从上古疑古文字到篆书异体，选材极偏僻，正是"奇觚"之意。这也是他的书斋名"奇觚室"的由来。</span>
+                <span class="en">The title's "qi gu" (奇觚) reveals the book's distinctive editorial vision. "Gu" originally refers to a sharp-angled ancient wine vessel, extended to mean rare characters and unusual script forms. Liu deliberately selected and annotated stone inscriptions that fell outside the mainstream canon of stele studies — from archaic proto-scripts of questionable antiquity to unusual seal script variants. This fascination with the rare and extraordinary is precisely the meaning of "qi gu," and the origin of his studio name "Studio of Rare Vessels" (奇觚室).</span>
+            </p>
+        </div>
+
+        <!-- 写刻本 explanation -->
+        <div class="content-block">
+            <h3><span class="zh">写刻本的特殊性</span><span class="en">The Uniqueness of a Hand-Written Woodblock Edition</span></h3>
+            <p>
+                <span class="zh">这不是一部普通的印刷品。"写刻本"意味着刘心源亲笔以毛笔书写全书每一页的文字，再由刻工将其字迹忠实地雕刻到木版上。因此，这本书的每一页既是学术文献，也是一件书法作品——承载着作者四十年金石功力的笔迹。</span>
+                <span class="en">This is no ordinary printed book. A "xie ke ben" (写刻本, hand-written woodblock edition) means Liu Xinyuan personally wrote every page by brush, and artisan block-cutters then faithfully carved his calligraphy into woodblocks for printing. Every page is therefore simultaneously a scholarly text and a work of calligraphic art — carrying the brushstrokes of forty years of epigraphic mastery.</span>
+            </p>
+        </div>
+
+        <!-- Content & Methodology -->
+        <div class="content-block">
+            <h3><span class="zh">内容与体例</span><span class="en">Content &amp; Methodology</span></h3>
+            <p>
+                <span class="zh">全书收录历代碑刻石文，每种碑石摹写铭文原文，后附刘心源以魏碑体书写的考释注文。他对前人释文中的错误"随其谬处订正"、"纠正旧释"。与姊妹篇《吉金文述》合计，"所列鼎、鼓、爵、钟、刀、剑及秦汉古器共千余种，拓片、实物数千件，铭辞凡十万言"。</span>
+                <span class="en">The book catalogues stone inscriptions across dynasties. For each stele, Liu transcribed the original inscription text, followed by his own commentary written in Wei stele calligraphic style. He systematically corrected errors in previous scholars' readings, claiming to "rectify wherever predecessors erred." Combined with its sister work on bronze inscriptions, the two works together document over a thousand ancient artifacts with several thousand rubbings, totaling some 100,000 characters of inscriptional text.</span>
+            </p>
+        </div>
+
+        <!-- Sister Works Comparison -->
+        <div class="content-block">
+            <h3><span class="zh">一套金石学的双璧</span><span class="en">Twin Masterworks of Epigraphy</span></h3>
+            <table class="comparison-table">
+                <thead>
+                    <tr>
+                        <th></th>
+                        <th><span class="zh">《奇觚室樂石文述》</span><span class="en">Yue Shi Wen Shu (Stone)</span></th>
+                        <th><span class="zh">《奇觚室吉金文述》</span><span class="en">Ji Jin Wen Shu (Bronze)</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><span class="zh">研究对象</span><span class="en">Subject</span></td>
+                        <td><span class="zh">碑刻石文（"石"）</span><span class="en">Stone inscriptions</span></td>
+                        <td><span class="zh">青铜器铭文（"金"）</span><span class="en">Bronze inscriptions</span></td>
+                    </tr>
+                    <tr>
+                        <td><span class="zh">卷数</span><span class="en">Volumes</span></td>
+                        <td>40</td>
+                        <td>20</td>
+                    </tr>
+                    <tr>
+                        <td><span class="zh">版本</span><span class="en">Edition</span></td>
+                        <td><span class="zh">清写刻本</span><span class="en">Hand-written woodblock</span></td>
+                        <td><span class="zh">光绪二十八年（1902）石印本</span><span class="en">1902 lithograph</span></td>
+                    </tr>
+                    <tr>
+                        <td><span class="zh">近代再版</span><span class="en">Reprint</span></td>
+                        <td><span class="zh">无——120年从未再版</span><span class="en">None — never reprinted in 120+ years</span></td>
+                        <td><span class="zh">2018年朝华出版社影印三册</span><span class="en">2018 reprint by Zhaohua Press</span></td>
+                    </tr>
+                    <tr>
+                        <td><span class="zh">数字化</span><span class="en">Digital</span></td>
+                        <td>ctext.org OCR; HathiTrust</td>
+                        <td>ctext.org OCR; Internet Archive (Getty scan)</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Rarity -->
+        <div class="content-block">
+            <h3><span class="zh">稀缺性</span><span class="en">Rarity</span></h3>
+            <p>
+                <span class="zh">在姊妹篇《吉金文述》已于2018年获得影印再版的情况下，《乐石文述》至今从未再版。清写刻本原刻是这部著作120多年来唯一存在过的纸质形态。目前已检索到全球仅有11家机构藏有此书。</span>
+                <span class="en">While the sister work Ji Jin Wen Shu was reprinted in 2018, Yue Shi Wen Shu has never been reprinted. The original Qing woodblock edition remains the only physical form this work has ever taken in over 120 years. To date, only 11 institutions worldwide have been confirmed to hold a copy.</span>
+            </p>
+        </div>
+    </section>
+
+    <!-- ==================== MODULE 3: THE AUTHOR ==================== -->
+    <section id="author" class="card-section">
+        <div class="section-header">
+            <span class="section-label">
+                <span class="zh">作者档案</span>
+                <span class="en">The Author</span>
+            </span>
+            <h2>
+                <span class="zh">刘心源：最后的翰林，第一任省长</span>
+                <span class="en">Liu Xinyuan: The Last Hanlin, The First Governor</span>
+            </h2>
+        </div>
+
+        <!-- Author Info Table -->
+        <table class="info-table">
+            <tr>
+                <th><span class="zh">姓名</span><span class="en">Name</span></th>
+                <td><span class="zh">刘心源（劉心源）</span><span class="en">Liu Xinyuan</span></td>
+            </tr>
+            <tr>
+                <th><span class="zh">字</span><span class="en">Courtesy Name</span></th>
+                <td><span class="zh">亚甫</span><span class="en">Yafu</span></td>
+            </tr>
+            <tr>
+                <th><span class="zh">号</span><span class="en">Sobriquet</span></th>
+                <td><span class="zh">冰若、幼丹</span><span class="en">Bingruo, Youdan</span></td>
+            </tr>
+            <tr>
+                <th><span class="zh">自号</span><span class="en">Self-styled Name</span></th>
+                <td><span class="zh">夔叟（任夔州知府时）</span><span class="en">Kuisou (while serving as Kuizhou prefect)</span></td>
+            </tr>
+            <tr>
+                <th><span class="zh">室名</span><span class="en">Studio Name</span></th>
+                <td><span class="zh">奇觚室</span><span class="en">Qi Gu Shi (Studio of Rare Vessels)</span></td>
+            </tr>
+            <tr>
+                <th><span class="zh">生卒</span><span class="en">Life</span></th>
+                <td><span class="zh">1848年9月4日 — 1915年10月18日</span><span class="en">Sept 4, 1848 — Oct 18, 1915</span></td>
+            </tr>
+            <tr>
+                <th><span class="zh">籍贯</span><span class="en">Hometown</span></th>
+                <td><span class="zh">湖北省嘉鱼县（今洪湖市龙口镇）</span><span class="en">Jiayu County, Hubei (now Honghu City)</span></td>
+            </tr>
+        </table>
+
+        <!-- Origin Story -->
+        <div class="content-block">
+            <h3><span class="zh">寒门出身</span><span class="en">From Humble Origins</span></h3>
+            <p>
+                <span class="zh">刘心源出身贫寒。约7岁丧父，家徒四壁。母亲金灵芝以一架纺车、两只鸭子维持生计——纺麻线换柴米，卖鸭蛋换油盐——含辛茹苦供他读书。乡间至今流传"一车二船"的佳话。他8岁始得入学，23岁中举，28岁金榜题名。</span>
+                <span class="en">Liu was born into poverty. His father died when he was about seven, leaving the family destitute. His mother Jin Lingzhi supported his education with a spinning wheel and two ducks — spinning hemp for rice, selling duck eggs for salt. The local folk tale of "one cart, two boats" (a spinning wheel and two ducks) is still told today. He began school at eight, passed the provincial exam at twenty-three, and earned the jinshi degree at twenty-eight.</span>
+            </p>
+        </div>
+
+        <!-- Three Identities -->
+        <div class="content-block">
+            <h3><span class="zh">三重身份</span><span class="en">Three Identities</span></h3>
+
+            <p style="margin-bottom:1.5rem;">
+                <span class="zh">刘心源的人生横跨三重身份，每一重都足以独立载入史册。</span>
+                <span class="en">Liu Xinyuan's life spanned three identities, each remarkable enough to stand alone in the historical record.</span>
+            </p>
+
+            <div class="identity-block">
+                <p>
+                    <span class="zh">作为<strong>金石学者</strong>，他积四十年功力，攀崖拓碑、典当衣物购器，以一人之力编撰金石著作六十余卷。张之洞誉他与杨守敬、张裕钊并称"湖北三大书法家"。郭沫若、王国维在其著作中频繁引用他的考释。</span>
+                    <span class="en">As an <strong>epigraphic scholar</strong>, he spent forty years climbing cliffs for rubbings, pawning his own clothes to purchase artifacts, and single-handedly compiling over sixty volumes of inscriptional studies. Zhang Zhidong ranked him among the "Three Great Calligraphers of Hubei." Both Guo Moruo and Wang Guowei frequently cited his scholarship.</span>
+                </p>
+            </div>
+
+            <div class="identity-block">
+                <p>
+                    <span class="zh">作为<strong>清朝高官</strong>，他是光绪二年（1876）进士，钦点翰林院庶吉士，历任夔州知府、成都知府、江西督粮道、广西按察使，诰授荣禄大夫、赐二品花翎顶戴。他为官清正，在夔州因剿匪有功获保荐，却"以不贿，为部议所格"——因不行贿赂而未能升迁。</span>
+                    <span class="en">As a <strong>Qing dynasty official</strong>, he earned the jinshi degree in 1876, was appointed to the Hanlin Academy, and served as prefect of Kuizhou, prefect of Chengdu, Grain Intendant of Jiangxi, and Judicial Commissioner of Guangxi — a second-rank mandarin. He was known for integrity: after successful bandit suppression in Kuizhou, his promotion was blocked because he refused to bribe the Ministry.</span>
+                </p>
+            </div>
+
+            <div class="identity-block">
+                <p>
+                    <span class="zh">作为<strong>民国政治人物</strong>，他在辛亥革命前夕领导了湖北保路运动，以六十余岁高龄亲赴北京请愿。武昌起义后出任黎元洪顾问，1912年当选湖北首任民政长——民国时期湖北第一任省长。1915年参加约法会议，见袁世凯签订"二十一条"卖国条约，愤而告病回乡，同年逝世。</span>
+                    <span class="en">As a <strong>Republican-era statesman</strong>, he led the Hubei Railway Protection Movement on the eve of the Xinhai Revolution, personally traveling to Beijing to petition at age sixty. After the Wuchang Uprising, he served as Li Yuanhong's advisor, and in 1912 became Hubei's first civilian governor. In 1915, witnessing Yuan Shikai's acceptance of Japan's Twenty-One Demands, he resigned in outrage and returned home, where he died the same year.</span>
+                </p>
+            </div>
+        </div>
+
+        <!-- Fieldwork Route -->
+        <div class="content-block">
+            <h3><span class="zh">官职轨迹 = 碑刻采集路线</span><span class="en">Official Postings as Fieldwork Route</span></h3>
+            <p>
+                <span class="zh">他的官职轨迹就是他的田野考察路线图。每到一处，他都"攀崖拓摩"采集碑刻，并亲手镌刻石碑留存至今：</span>
+                <span class="en">His postings as a provincial official doubled as fieldwork expeditions. Wherever he was stationed, he scaled cliffs for rubbings and carved inscriptions of his own that survive to this day:</span>
+            </p>
+            <ul class="fieldwork-list">
+                <li>
+                    <span class="zh"><strong>夔州（今重庆奉节）1895–1897</strong> → 三峡摩崖石刻群 → 亲刻"夔门"隶书碑</span>
+                    <span class="en"><strong>Kuizhou (modern Chongqing) 1895–1897</strong> → Three Gorges cliff inscriptions → carved the "Kuimen" stele in clerical script</span>
+                </li>
+                <li>
+                    <span class="zh"><strong>成都 1897–1900</strong> → 蜀地碑刻 → 亲刻"驷马桥记"</span>
+                    <span class="en"><strong>Chengdu 1897–1900</strong> → Sichuan steles → carved the "Sima Bridge Record"</span>
+                </li>
+                <li>
+                    <span class="zh"><strong>江西 1900–1902</strong> → 赣南石刻</span>
+                    <span class="en"><strong>Jiangxi 1900–1902</strong> → Southern Jiangxi stone carvings</span>
+                </li>
+                <li>
+                    <span class="zh"><strong>广西桂林 1903–1904</strong> → 桂林摩崖 → 亲刻叠彩山"来风"篆书碑</span>
+                    <span class="en"><strong>Guilin, Guangxi 1903–1904</strong> → Guilin cliff inscriptions → carved the "Laifeng" stele in seal script at Diecai Mountain</span>
+                </li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- ==================== MODULE 4: TIMELINE ==================== -->
+    <section id="timeline">
+        <div style="text-align: center; margin-bottom: 3rem;">
+            <span class="section-label">
+                <span class="zh">人物 · 著作 · 时代</span>
+                <span class="en">Life · Work · Era</span>
+            </span>
+            <h2 style="font-size: 2rem;">
+                <span class="zh">从鸦片战争到辛亥革命：一个金石学者的完整人生</span>
+                <span class="en">From the Opium Wars to the Xinhai Revolution: A Scholar's Complete Life</span>
+            </h2>
+        </div>
+
+        <div class="timeline-section">
+            <div class="timeline-container">
+
+                <!-- 1848 -->
+                <div class="timeline-item left">
+                    <div class="timeline-content">
+                        <div class="timeline-year">1848</div>
+                        <div class="timeline-text">
+                            <span class="zh">九月四日生于湖北嘉鱼县。出生当日家中住房已被洪水冲毁。</span>
+                            <span class="en">Born September 4 in Jiayu County, Hubei. His family home had been destroyed by floods on the day of his birth.</span>
+                        </div>
+                        <div class="timeline-era">
+                            <span class="zh">鸦片战争（1840–42）结束六年，《南京条约》后的中国。</span>
+                            <span class="en">Six years after the First Opium War. Post-Treaty of Nanjing China.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 1873 -->
+                <div class="timeline-item right">
+                    <div class="timeline-content">
+                        <div class="timeline-year">1873</div>
+                        <div class="timeline-text">
+                            <span class="zh">25岁，中举人。</span>
+                            <span class="en">Passed the provincial examination at age 25.</span>
+                        </div>
+                        <div class="timeline-era">
+                            <span class="zh">同治中兴时期，洋务运动正在推进。</span>
+                            <span class="en">The Tongzhi Restoration. The Self-Strengthening Movement is underway.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ★ 1876 -->
+                <div class="timeline-item left highlight">
+                    <div class="timeline-content">
+                        <div class="timeline-year">★ 1876</div>
+                        <div class="timeline-text">
+                            <span class="zh">28岁，殿试二甲第37名进士，钦点翰林院庶吉士。同年开始撰写《古文审》。</span>
+                            <span class="en">Earned the jinshi degree at 28 and was appointed to the Hanlin Academy. Began writing Gu Wen Shen the same year.</span>
+                        </div>
+                        <div class="timeline-era">
+                            <span class="zh">光绪帝即位，慈禧垂帘听政。</span>
+                            <span class="en">The Guangxu Emperor ascended the throne under Empress Dowager Cixi's regency.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 1882 -->
+                <div class="timeline-item right">
+                    <div class="timeline-content">
+                        <div class="timeline-year">1882</div>
+                        <div class="timeline-text">
+                            <span class="zh">受聘纂修《湖北通志》，大量接触地方碑刻文献。</span>
+                            <span class="en">Commissioned to compile the Hubei Provincial Gazetteer, gaining extensive access to local epigraphy.</span>
+                        </div>
+                        <div class="timeline-era">
+                            <span class="zh">洋务运动高潮期。</span>
+                            <span class="en">Height of the Self-Strengthening Movement.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 1889 -->
+                <div class="timeline-item left">
+                    <div class="timeline-content">
+                        <div class="timeline-year">1889</div>
+                        <div class="timeline-text">
+                            <span class="zh">张之洞任湖广总督，誉刘心源与杨守敬、张裕钊为"湖北三大书法家"。</span>
+                            <span class="en">Zhang Zhidong named Liu one of the "Three Great Calligraphers of Hubei."</span>
+                        </div>
+                        <div class="timeline-era">
+                            <span class="zh">光绪帝亲政。</span>
+                            <span class="en">The Guangxu Emperor assumed personal rule.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 1894-95 -->
+                <div class="timeline-item right">
+                    <div class="timeline-content">
+                        <div class="timeline-year">1894–1895</div>
+                        <div class="timeline-text">
+                            <span class="zh">任河南乡试副考官。</span>
+                            <span class="en">Served as Associate Examiner for the Henan provincial exam.</span>
+                        </div>
+                        <div class="timeline-era">
+                            <span class="zh">甲午战争，清朝惨败。《马关条约》割让台湾。</span>
+                            <span class="en">The First Sino-Japanese War. Qing's crushing defeat. Treaty of Shimonoseki ceded Taiwan.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ★ 1895 -->
+                <div class="timeline-item left highlight">
+                    <div class="timeline-content">
+                        <div class="timeline-year">★ 1895</div>
+                        <div class="timeline-text">
+                            <span class="zh">简放四川夔州府知府。自号"夔叟"。在三峡地区大量采集碑刻拓片，亲刻"夔门"碑。</span>
+                            <span class="en">Appointed Prefect of Kuizhou. Took the sobriquet "Kuisou." Extensively collected rubbings in the Three Gorges. Carved the "Kuimen" stele.</span>
+                        </div>
+                        <div class="timeline-era">
+                            <span class="zh">公车上书，维新思潮兴起。</span>
+                            <span class="en">The Gongche Shangshu petition. Reform movements rising.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 1897 -->
+                <div class="timeline-item right">
+                    <div class="timeline-content">
+                        <div class="timeline-year">1897</div>
+                        <div class="timeline-text">
+                            <span class="zh">调补成都府知府。《益州书画录》载其在成都期间"著奇觚室乐石文述"。</span>
+                            <span class="en">Transferred to Prefect of Chengdu. Historical records note he was writing Yue Shi Wen Shu during his Chengdu years.</span>
+                        </div>
+                        <div class="timeline-era">
+                            <span class="zh">德国强占胶州湾，列强瓜分中国。</span>
+                            <span class="en">Germany seized Jiaozhou Bay. The Scramble for China intensified.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 1898 -->
+                <div class="timeline-item left">
+                    <div class="timeline-content">
+                        <div class="timeline-year">1898</div>
+                        <div class="timeline-text">
+                            <span class="zh">&nbsp;</span>
+                            <span class="en">&nbsp;</span>
+                        </div>
+                        <div class="timeline-era">
+                            <span class="zh">戊戌变法失败，光绪帝被囚，六君子被杀。</span>
+                            <span class="en">The Hundred Days' Reform collapsed. The Guangxu Emperor was imprisoned. Six reformers were executed.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ★ 1900 -->
+                <div class="timeline-item right highlight">
+                    <div class="timeline-content">
+                        <div class="timeline-year">★ 1900</div>
+                        <div class="timeline-text">
+                            <span class="zh">升任江西督粮道。庚子事变期间"所作秋感八首，蜀中争为传隶"。国难之际加速完成金石著作。</span>
+                            <span class="en">Promoted to Grain Intendant of Jiangxi. During the Boxer Crisis, "he composed Eight Autumn Laments, widely copied in Sichuan." He accelerated his epigraphic work during the national crisis.</span>
+                        </div>
+                        <div class="timeline-era">
+                            <span class="zh">庚子事变：义和团运动、八国联军侵华，慈禧携光绪西逃。</span>
+                            <span class="en">The Boxer Uprising. Eight-nation invasion of Beijing. Cixi fled west with the Guangxu Emperor.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ★ 1902 -->
+                <div class="timeline-item left highlight">
+                    <div class="timeline-content">
+                        <div class="timeline-year">★ 1902</div>
+                        <div class="timeline-text">
+                            <span class="zh">姊妹篇《奇觚室吉金文述》二十卷石印出版。</span>
+                            <span class="en">The sister work Ji Jin Wen Shu (20 volumes on bronze inscriptions) was published via lithograph.</span>
+                        </div>
+                        <div class="timeline-era">
+                            <span class="zh">清末新政开始。</span>
+                            <span class="en">The Late Qing Reforms began.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 1903 -->
+                <div class="timeline-item right">
+                    <div class="timeline-content">
+                        <div class="timeline-year">1903</div>
+                        <div class="timeline-text">
+                            <span class="zh">简放广西按察使，赐二品花翎顶戴。在桂林亲刻叠彩山"来风"篆书碑。</span>
+                            <span class="en">Appointed Judicial Commissioner of Guangxi. Carved the "Laifeng" seal-script stele at Guilin's Diecai Mountain.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ★ 1905 -->
+                <div class="timeline-item left highlight">
+                    <div class="timeline-content">
+                        <div class="timeline-year">★ 1905</div>
+                        <div class="timeline-text">
+                            <span class="zh">开缺回乡。《乐石文述》应在此前后基本成书——积四十年功力。</span>
+                            <span class="en">Retired from office. Yue Shi Wen Shu was likely completed around this time — the culmination of forty years of work.</span>
+                        </div>
+                        <div class="timeline-era">
+                            <span class="zh">清廷废除科举制度。延续1300年的科举终结——他亲眼看着培养自己的制度走向消亡。</span>
+                            <span class="en">The Qing court abolished the imperial examination system after 1,300 years — he witnessed the death of the very system that had made him.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ★ 1909-1911 -->
+                <div class="timeline-item right highlight">
+                    <div class="timeline-content">
+                        <div class="timeline-year">★ 1909–1911</div>
+                        <div class="timeline-text">
+                            <span class="zh">出任湖北商办川粤汉铁路协会会长，领导保路运动。以六十余岁高龄亲赴北京请愿，三次上书邮传部。</span>
+                            <span class="en">Became chairman of the Hubei Commercial Railway Association. Led the Railway Protection Movement, personally traveling to Beijing at age sixty-plus.</span>
+                        </div>
+                        <div class="timeline-era">
+                            <span class="zh">各省保路运动是辛亥革命的直接导火索之一。</span>
+                            <span class="en">The Railway Protection Movement became a direct trigger for the Xinhai Revolution.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ★ 1911 -->
+                <div class="timeline-item left highlight">
+                    <div class="timeline-content">
+                        <div class="timeline-year">★ 1911</div>
+                        <div class="timeline-text">
+                            <span class="zh">&nbsp;</span>
+                            <span class="en">&nbsp;</span>
+                        </div>
+                        <div class="timeline-era">
+                            <span class="zh">辛亥革命。十月十日武昌起义，清朝覆灭。</span>
+                            <span class="en">The Xinhai Revolution. The Wuchang Uprising on October 10. The Qing dynasty fell.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ★ 1912 -->
+                <div class="timeline-item right highlight">
+                    <div class="timeline-content">
+                        <div class="timeline-year">★ 1912</div>
+                        <div class="timeline-text">
+                            <span class="zh">二月当选湖北省临时议会议长。七月当选湖北首任民政长（省长）。十月辞职。</span>
+                            <span class="en">Elected Chairman of the Hubei Provisional Assembly in February. Elected Hubei's first civilian governor in July. Resigned in October.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ★ 1915 -->
+                <div class="timeline-item left highlight">
+                    <div class="timeline-content">
+                        <div class="timeline-year">★ 1915</div>
+                        <div class="timeline-text">
+                            <span class="zh">参加北京约法会议，见袁世凯签订"二十一条"，愤而告病回乡。十月十八日逝世。</span>
+                            <span class="en">Attended the Provisional Constitution Conference in Beijing. Witnessing Yuan Shikai's Twenty-One Demands, he resigned in outrage. Died October 18.</span>
+                        </div>
+                        <div class="timeline-era">
+                            <span class="zh">袁世凯称帝，护国运动爆发。</span>
+                            <span class="en">Yuan Shikai proclaimed himself emperor. The National Protection War erupted.</span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Posthumous -->
+        <div class="posthumous-section">
+            <h3><span class="zh">身后</span><span class="en">Legacy</span></h3>
+            <div class="posthumous-item">
+                <div class="posthumous-year">1984</div>
+                <div>
+                    <span class="zh">洪湖市博物馆征集到刘心源亲手刻写的石鼓文刻石11方。</span>
+                    <span class="en">The Honghu City Museum collected 11 stone tablets carved by Liu Xinyuan himself.</span>
+                </div>
+            </div>
+            <div class="posthumous-item">
+                <div class="posthumous-year">2018</div>
+                <div>
+                    <span class="zh">姊妹篇《吉金文述》影印再版。《乐石文述》仍未再版。</span>
+                    <span class="en">The sister work Ji Jin Wen Shu was reprinted. Yue Shi Wen Shu remains unreprinted.</span>
+                </div>
+            </div>
+            <div class="posthumous-item">
+                <div class="posthumous-year"><span class="zh">至今</span><span class="en">Today</span></div>
+                <div>
+                    <span class="zh">《乐石文述》从未影印再版。已知全球仅约11家机构藏有原刻本。</span>
+                    <span class="en">Yue Shi Wen Shu has never been reprinted. Only about 11 institutions worldwide are known to hold the original edition.</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== MODULE 5: STRUCTURE ==================== -->
+    <section id="structure" class="card-section">
+        <div class="section-header">
+            <span class="section-label">
+                <span class="zh">全书体系</span>
+                <span class="en">Structure of the Work</span>
+            </span>
+            <h2>
+                <span class="zh">从上古疑字到帝国碑铭：全书结构解析</span>
+                <span class="en">From Archaic Scripts to Imperial Steles: Structure of the Complete Work</span>
+            </h2>
+        </div>
+
+        <!-- Introductory paragraph -->
+        <div class="content-block">
+            <p>
+                <span class="zh">刘心源将全书按时代与石刻类型分卷编排，构建了一部从夏商到元代、横跨两千余年的石刻文字通史。他的选材极为独特——专门收录非碑帖主流的奇异石刻，从上古疑古文字到篆书异体，正是"奇觚"（奇异之字）的题中之义。</span>
+                <span class="en">Liu organized the entire work chronologically by era and inscription type, constructing a comprehensive history of stone-carved text spanning over two millennia from the Xia-Shang period through the Yuan dynasty. His editorial vision was deliberately unconventional — he focused on rare and unusual inscriptions outside the mainstream stele canon, from archaic scripts of questionable antiquity to unusual seal-script variants. This is precisely the meaning of "qi gu" (rare and extraordinary) in the title.</span>
+            </p>
+        </div>
+
+        <!-- Table of Contents Images -->
+        <div style="display: flex; gap: 15px; margin: 2rem 0; flex-wrap: wrap;">
+            <img src="00000098.jpg" alt="Table of Contents p.1" style="flex: 1; min-width: 250px; max-height: 400px; object-fit: cover; object-position: top; border: 6px solid #fff; box-shadow: 10px 10px 30px rgba(0,0,0,0.1);">
+            <img src="00000097.jpg" alt="Table of Contents p.2" style="flex: 1; min-width: 250px; max-height: 400px; object-fit: cover; object-position: top; border: 6px solid #fff; box-shadow: 10px 10px 30px rgba(0,0,0,0.1);">
+        </div>
+
+        <!-- Full Table of Contents -->
+        <div class="content-block">
+            <h3><span class="zh">目录解析</span><span class="en">Table of Contents</span></h3>
+
+            <span class="zh">
+            <table class="comparison-table">
+                <thead><tr><th>卷次</th><th>内容</th><th>说明</th></tr></thead>
+                <tbody>
+                    <tr><td>卷一</td><td>夏殷刻石 · 岣嶁禹碑</td><td>上古最早的石刻，夏商时期。岣嶁禹碑传为大禹所刻，是历代争议极大的疑古文物</td></tr>
+                    <tr><td>卷二</td><td>周刻石 · 石鼓文</td><td>石鼓文是先秦最重要的石刻文字，刘心源专门立卷，说明他对先秦文字用力极深</td></tr>
+                    <tr><td>卷三</td><td>秦刻石上（吕下皆未刻）</td><td>秦代石刻上卷，注明"吕字以下部分未完成刻录"</td></tr>
+                    <tr><td>卷四</td><td>秦刻石中 · 碣石颂</td><td>秦中卷，含碣石颂</td></tr>
+                    <tr><td>卷五</td><td>秦刻石下 · 会稽刻石</td><td>秦下卷，含秦始皇东巡会稽所刻</td></tr>
+                    <tr><td>卷六</td><td>汉刻石</td><td>两汉石刻</td></tr>
+                    <tr><td>卷七</td><td>吴刻石 · 少室石阙铭</td><td>三国吴时期石刻</td></tr>
+                    <tr><td>卷八</td><td>唐刻石上 · 天发神谶 · 城隍庙碑</td><td>唐代上卷</td></tr>
+                    <tr><td>卷九</td><td>唐刻石中 · 三墳记</td><td>唐代中卷</td></tr>
+                    <tr><td>卷十</td><td>唐刻石下 · 谦卦篆</td><td>唐代下卷</td></tr>
+                    <tr><td>卷十一</td><td>元刻石</td><td>元代石刻</td></tr>
+                </tbody>
+            </table>
+            </span>
+
+            <span class="en">
+            <table class="comparison-table">
+                <thead><tr><th>Volume</th><th>Content</th><th>Notes</th></tr></thead>
+                <tbody>
+                    <tr><td>Vol. 1</td><td>Xia-Shang Inscriptions · Goulou Stele of Yu</td><td>The earliest stone carvings, Xia-Shang period. The Goulou Stele, attributed to Yu the Great, is one of the most disputed antiquarian artifacts in Chinese history</td></tr>
+                    <tr><td>Vol. 2</td><td>Zhou Inscriptions · Stone Drum Text</td><td>The Stone Drums are the most important pre-Qin stone inscriptions. Liu devoted an entire volume to them, reflecting his deep commitment to pre-Qin scripts</td></tr>
+                    <tr><td>Vol. 3</td><td>Qin Inscriptions (upper)</td><td>Upper volume of Qin dynasty carvings. Note: portions below the character "lü" were not completed</td></tr>
+                    <tr><td>Vol. 4</td><td>Qin Inscriptions (middle) · Jieshi Ode</td><td>Middle Qin volume, including the Jieshi Ode</td></tr>
+                    <tr><td>Vol. 5</td><td>Qin Inscriptions (lower) · Kuaiji Inscription</td><td>Lower Qin volume, including the First Emperor's Kuaiji inscription</td></tr>
+                    <tr><td>Vol. 6</td><td>Han Inscriptions</td><td>Western and Eastern Han stone carvings</td></tr>
+                    <tr><td>Vol. 7</td><td>Wu Inscriptions · Shaoshi Stone Que</td><td>Three Kingdoms Wu period</td></tr>
+                    <tr><td>Vol. 8</td><td>Tang Inscriptions (upper) · Tianfa Shenchen · Chenghuang Stele</td><td>Upper Tang volume</td></tr>
+                    <tr><td>Vol. 9</td><td>Tang Inscriptions (middle) · Sanfen Ji</td><td>Middle Tang volume</td></tr>
+                    <tr><td>Vol. 10</td><td>Tang Inscriptions (lower) · Qiangua Seal Script</td><td>Lower Tang volume</td></tr>
+                    <tr><td>Vol. 11</td><td>Yuan Inscriptions</td><td>Yuan dynasty stone carvings</td></tr>
+                </tbody>
+            </table>
+            </span>
+        </div>
+
+        <!-- Supplementary entries -->
+        <div class="content-block">
+            <h3><span class="zh">散附条目</span><span class="en">Supplementary Entries</span></h3>
+            <p>
+                <span class="zh">正卷之外，刘心源还以散附形式收录了数件极具争议或学术价值的特殊石刻：</span>
+                <span class="en">Beyond the main volumes, Liu appended several supplementary entries of particularly controversial or significant inscriptions:</span>
+            </p>
+            <ul class="fieldwork-list">
+                <li><span class="zh"><strong>红崖刻石</strong> — 贵州神秘石刻，至今未能释读，历代争议极大</span><span class="en"><strong>Hongya Inscription</strong> — A mysterious cliff carving in Guizhou, still undeciphered, subject to centuries of debate</span></li>
+                <li><span class="zh"><strong>琅邪刻石</strong> — 秦始皇琅邪台刻石，重要秦篆资料</span><span class="en"><strong>Langya Inscription</strong> — The First Emperor's Langya Terrace inscription, a key source for Qin seal script</span></li>
+                <li><span class="zh"><strong>开母庙石阙铭</strong> — 汉代石阙铭文</span><span class="en"><strong>Kaimu Temple Stone Que Inscription</strong> — Han dynasty stone gate inscription</span></li>
+                <li><span class="zh"><strong>嵒墓铭</strong> — 崖墓铭文</span><span class="en"><strong>Cliff Tomb Inscription</strong> — Carved tomb text</span></li>
+                <li><span class="zh"><strong>怡亭铭序</strong> — 唐代名碑，在今湖北</span><span class="en"><strong>Yiting Inscription Preface</strong> — A famous Tang dynasty stele, located in present-day Hubei</span></li>
+            </ul>
+        </div>
+
+        <!-- Academic assessment -->
+        <div class="content-block">
+            <h3><span class="zh">学术性质总评</span><span class="en">Academic Assessment</span></h3>
+            <p>
+                <span class="zh">石鼓文单独立卷，说明刘心源对先秦文字用力极深。从岣嶁禹碑到红崖刻石，他刻意选择那些悬而未决的疑案，以极其严密的考据方法逐一审视——这不是一部按部就班的碑帖汇编，而是一位晚清金石学者向中国最古老、最神秘的文字发起的系统性挑战。</span>
+                <span class="en">The Stone Drums warrant their own volume, demonstrating Liu's extraordinary commitment to pre-Qin scripts. From the Goulou Stele of Yu to the Hongya Inscription, he deliberately selected unsolved mysteries, subjecting each to rigorous evidential scrutiny. This is not a conventional compilation of stele rubbings — it is a systematic challenge mounted by a late-Qing epigrapher against China's most ancient and enigmatic texts.</span>
+            </p>
+        </div>
+    </section>
+
+    <!-- ==================== MODULE 6: PROVENANCE ==================== -->
+    <section id="provenance">
+        <div style="text-align: center; margin-bottom: 3rem;">
+            <span class="section-label">
+                <span class="zh">全球流转</span>
+                <span class="en">Global Provenance</span>
+            </span>
+            <h2 style="font-size: 2rem;">
+                <span class="zh">一本书的全球旅程</span>
+                <span class="en">A Book's Journey Across the World</span>
+            </h2>
+        </div>
+
+        <!-- Seal + Cover Image -->
+        <section class="grid-layout">
+            <div class="img-wrapper">
+                <img src="00000003.jpg" alt="Book cover with seal">
+                <div class="seal-hotspot">
+                    <div class="seal-tooltip">
+                        <strong>
+                            <span class="zh">须藤氏藏书 (The Sudō Collection)</span>
+                            <span class="en">The Sudō Collection Seal</span>
+                        </strong><br>
+                        <span class="zh">封面上的红色印章"须藤氏藏书"揭示了关键线索——这本书曾流传至日本私人藏家手中，最终辗转进入UCLA等现代研究型图书馆。</span>
+                        <span class="en">The red seal "Sudō Clan Collection" on the cover reveals a crucial clue — this copy traveled to a Japanese private collector before eventually entering modern research libraries like UCLA.</span>
+                    </div>
+                </div>
+            </div>
+            <div class="text-block">
+                <h3 style="font-size: 1.5rem; margin-bottom: 1.5rem;">
+                    <span class="zh">已知全球持有此书的11家机构</span>
+                    <span class="en">11 Confirmed Institutional Holdings Worldwide</span>
+                </h3>
+
+                <!-- WorldCat screenshot -->
+                <img src="library.png" alt="WorldCat holdings screenshot" class="library-screenshot">
+            </div>
+        </section>
+
+        <!-- Holdings List -->
+        <div class="card-section" style="margin-top: -2rem;">
+            <div class="holdings-grid">
+                <div>
+                    <div class="holdings-country">
+                        <h4><span class="zh">美国 / United States (8)</span><span class="en">United States (8)</span></h4>
+                        <ol>
+                            <li>UCLA — Richard C. Rudolph East Asian Library — Los Angeles, CA</li>
+                            <li>Harvard University — Harvard Library — Cambridge, MA</li>
+                            <li>Virginia Tech — Newman Library — Blacksburg, VA</li>
+                            <li>University of Tulsa — McFarlin Library — Tulsa, OK</li>
+                            <li>Dallas Theological Seminary — Turpin Library — Dallas, TX</li>
+                            <li>Concordia College — Carl B. Ylvisaker Library — Moorhead, MN</li>
+                            <li>Concordia Theological Seminary — Wayne &amp; Barbara Kroemer Library — Fort Wayne, IN</li>
+                            <li>HathiTrust Digital Library — Ann Arbor, MI<span class="zh">（数字馆藏）</span><span class="en"> (digital holdings)</span></li>
+                        </ol>
+                    </div>
+                </div>
+                <div>
+                    <div class="holdings-country">
+                        <h4><span class="zh">日本 / Japan (1)</span><span class="en">Japan (1)</span></h4>
+                        <ol start="9">
+                            <li><span class="zh">京都大学</span><span class="en">Kyoto University</span> — Kyoto</li>
+                        </ol>
+                    </div>
+                    <div class="holdings-country">
+                        <h4><span class="zh">台湾 / Taiwan (1)</span><span class="en">Taiwan (1)</span></h4>
+                        <ol start="10">
+                            <li><span class="zh">中央研究院</span><span class="en">Academia Sinica</span> — Taipei</li>
+                        </ol>
+                    </div>
+                    <div class="holdings-country">
+                        <h4><span class="zh">中国大陆 / Mainland China (1)</span><span class="en">Mainland China (1)</span></h4>
+                        <ol start="11">
+                            <li><span class="zh">中国国家图书馆</span><span class="en">National Library of China</span> — Beijing</li>
+                        </ol>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Provenance mystery -->
+            <div class="content-block">
+                <h3><span class="zh">Provenance之谜</span><span class="en">The Provenance Mystery</span></h3>
+                <p>
+                    <span class="zh">一个耐人寻味的谜题：为什么三家美国神学院（Dallas Theological Seminary、Concordia College、Concordia Theological Seminary）会收藏一部晚清金石学著作？这很可能与19世纪末至20世纪初新教传教士在中国的活动有关——传教士们将大量中文典籍带回美国，最终通过捐赠进入教会学校的图书馆。这条provenance线索本身就值得进一步追查。</span>
+                    <span class="en">A tantalizing mystery: why do three American theological seminaries hold a late-Qing epigraphy text? This likely connects to Protestant missionary activity in China from the late 19th to early 20th century — missionaries brought Chinese texts back to the United States, which eventually entered seminary libraries through donations. This provenance trail deserves further investigation.</span>
+                </p>
+            </div>
+
+            <!-- UCLA position -->
+            <div class="content-block">
+                <h3><span class="zh">UCLA的特殊地位</span><span class="en">UCLA's Special Position</span></h3>
+                <p>
+                    <span class="zh">在已知的11部藏本中，UCLA东亚图书馆持有其中一部。本网站的作者曾亲手翻阅这本实体原书，感受纸页的质地与百年墨痕。</span>
+                    <span class="en">Among the 11 known copies, UCLA's East Asian Library holds one. The author of this site has personally handled the physical book, turning its pages and tracing its century-old ink.</span>
+                </p>
+            </div>
+        </div>
+    </section>
+</div>
+
+<!-- ==================== MODULE 7: WORKSPACE ==================== -->
+<section id="workspace" class="workspace">
+    <div class="container" style="padding-top: 0; padding-bottom: 2rem;">
+        <div style="text-align: center; margin-bottom: 2rem;">
+            <span class="section-label">
+                <span class="zh">金石考据工作台</span>
+                <span class="en">Epigraphic Workspace</span>
+            </span>
+            <h2 style="font-size: 2.5rem;">
+                <span class="zh">原书影像浏览</span>
+                <span class="en">Original Pages Gallery</span>
+            </h2>
+            <p style="color: #666; margin-top: 0.5rem;">
+                <span class="zh">通过 HathiTrust 数字图书馆在线翻阅《奇觚室樂石文述》全书影像。可缩放、翻页、搜索。</span>
+                <span class="en">Browse the complete digitized pages of Yue Shi Wen Shu via HathiTrust Digital Library. Zoom, flip pages, and search.</span>
+            </p>
+        </div>
+    </div>
+
+    <div style="max-width: 900px; margin: 0 auto; padding: 0 2rem;">
+        <a href="https://babel.hathitrust.org/cgi/pt?id=hvd.32044067539916&seq=1" target="_blank" rel="noopener" style="display: block; text-decoration: none; border: 2px solid var(--text-ink); border-radius: 4px; overflow: hidden; background: #222; box-shadow: 0 10px 40px rgba(0,0,0,0.2); transition: transform 0.3s, box-shadow 0.3s;" onmouseenter="this.style.transform='translateY(-4px)';this.style.boxShadow='0 15px 50px rgba(0,0,0,0.3)'" onmouseleave="this.style.transform='none';this.style.boxShadow='0 10px 40px rgba(0,0,0,0.2)'">
+            <div style="display: flex; gap: 0;">
+                <img src="00000003.jpg" alt="Book cover" style="width: 33%; object-fit: cover; min-height: 300px; border-right: 1px solid #333;">
+                <img src="00000004.jpg" alt="Page sample" style="width: 34%; object-fit: cover; min-height: 300px; border-right: 1px solid #333;">
+                <img src="00000041.jpg" alt="Page sample" style="width: 33%; object-fit: cover; min-height: 300px;">
+            </div>
+            <div style="padding: 2rem; text-align: center; background: linear-gradient(#1a1a1a, #222);">
+                <div style="display: inline-block; background: var(--accent-cinnabar); color: #fff; padding: 0.8rem 2.5rem; border-radius: 4px; font-size: 1.1rem; font-family: var(--font-serif); letter-spacing: 1px; margin-bottom: 1rem;">
+                    <span class="zh">进入 HathiTrust 浏览全书 197 页 →</span>
+                    <span class="en">Browse All 197 Pages on HathiTrust →</span>
+                </div>
+                <p style="color: #888; font-size: 0.85rem; margin: 0;">
+                    <span class="zh">哈佛大学图书馆系统收录 · Google 数字化 · 公共领域</span>
+                    <span class="en">Harvard University Library · Digitized by Google · Public Domain</span>
+                </p>
+            </div>
+        </a>
+    </div>
+</section>
+
+<!-- ==================== MODULE 8: MINI-GAME ==================== -->
+<section id="game" class="minigame-section">
+    <div class="container" style="padding: 0;">
+        <span class="section-label" style="color: #fff;">
+            <span class="zh">互动挑战</span>
+            <span class="en">Interactive Challenge</span>
+        </span>
+        <h2 style="font-size: 2.5rem; margin-bottom: 2rem;">
+            <span class="zh">你能认出这些先秦文字吗？</span>
+            <span class="en">Can You Read These Ancient Characters?</span>
+        </h2>
+        <p style="margin-bottom: 3rem; color: #aaa;">
+            <span class="zh">聚焦高亮区域的古文字，从三个选项中选择正确的释读。</span>
+            <span class="en">Focus on the highlighted ancient character and choose the correct reading from three options.</span>
+        </p>
+
+        <div class="game-card">
+            <div class="game-img-wrapper">
+                <img id="gameImg" src="00000103.jpg" class="game-img" alt="Mystery Archaic Character">
+                <div id="targetBox" class="target-box"></div>
+            </div>
+
+            <div class="options-grid" id="optionsGrid"></div>
+
+            <div class="resolution-panel" id="resolutionPanel">
+                <h3 style="color: var(--accent-cinnabar); font-size: 2rem; margin-bottom: 1rem;" id="resTitle">正确！(Correct!)</h3>
+                <p id="resText" style="font-size: 1.1rem; margin-bottom: 1.5rem; line-height: 1.8;"></p>
+                <button class="next-btn" onclick="nextQuestion()">
+                    <span class="zh">下一题 →</span>
+                    <span class="en">Next Challenge →</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ==================== MODULE 8.5: OCR COMPARISON ==================== -->
+<section class="ocr-section">
+    <div class="ocr-body">
+        <div style="text-align: center; margin-bottom: 2rem;">
+            <span class="section-label">
+                <span class="zh">数字化的代价</span>
+                <span class="en">The Cost of Digitization</span>
+            </span>
+            <h2 style="font-size: 2rem;">
+                <span class="zh">当一本书变成数据，我们失去了什么？</span>
+                <span class="en">When a Book Becomes Data, What Do We Lose?</span>
+            </h2>
+        </div>
+
+        <p class="ocr-text">
+            <span class="zh">下图左侧是《奇觚室樂石文述》目录页的原书影像，右侧是ctext.org（中国哲学书电子化计划）提供的OCR文字版。这是今天大多数研究者接触这部书的唯一途径。</span>
+            <span class="en">On the left is the original page image from the book's table of contents. On the right is the OCR text version from ctext.org (Chinese Text Project) — the only way most researchers encounter this work today.</span>
+        </p>
+
+        <img src="what we lost.png" alt="Original vs OCR comparison" class="ocr-comparison-img">
+
+        <p class="ocr-question">
+            <span class="zh">你能发现几处差异？</span>
+            <span class="en">How many differences can you spot?</span>
+        </p>
+
+        <p class="ocr-text">
+            <span class="zh">仔细对比，你会发现OCR文字版存在多处错误——漏字、误字、断句错位。这些并不罕见：对于写刻本这种以个人笔迹为底本的文献，机器识别的准确率远低于标准印刷体。每一个错误，都可能误导一位研究者的判断。</span>
+            <span class="en">Look closely, and you'll find multiple errors in the OCR version — missing characters, misread characters, broken line divisions. This is not unusual: for hand-written woodblock editions like this one, where the source is personal calligraphy rather than standardized type, machine recognition accuracy drops dramatically. Every error has the potential to mislead a researcher's judgment.</span>
+        </p>
+
+        <div class="ocr-highlight">
+            <span class="zh">但更重要的问题是：如果你只读OCR文字版，你还会知道这本书去过日本吗？<br><br>左图顶端清晰可见的两枚红色藏书印——"须藤氏藏书"和另一枚印章——在右侧的数字文本中彻底消失了。这些印章是追溯这本书全球流转轨迹的唯一物证。当它们被OCR抹去，一本书的生命史也随之沉默。<br><br>这就是为什么原书影像不可替代。文字可以数字化，但一本书的全部信息——笔迹、印章、纸质、墨色、装帧痕迹——无法被压缩为纯文本。</span>
+            <span class="en">But the more important question is: if you only read the OCR text version, would you ever know this book traveled to Japan?<br><br>The two red collection seals clearly visible at the top of the left image — "Sudō Clan Collection" and another stamp — have completely vanished from the digital text on the right. These seals are the only physical evidence tracing this book's journey across the world. When OCR erases them, a book's life story falls silent.<br><br>This is why original page images are irreplaceable. Text can be digitized, but a book's full information — calligraphy, seals, paper texture, ink tone, binding traces — cannot be compressed into plain text.</span>
+        </div>
+    </div>
+</section>
+
+<!-- ==================== MODULE 9: WHY IT MATTERS ==================== -->
+<section id="significance" class="significance-section">
+    <div class="significance-body">
+        <div style="text-align: center; margin-bottom: 3rem;">
+            <span class="section-label">
+                <span class="zh">为什么这本书重要</span>
+                <span class="en">Why It Matters</span>
+            </span>
+            <h2 style="font-size: 2.2rem;">
+                <span class="zh">王朝崩塌，石头留下</span>
+                <span class="en">Empires Fall, Stones Endure</span>
+            </h2>
+        </div>
+
+        <p>
+            <span class="zh">《奇觚室樂石文述》的价值至少体现在四个层面。</span>
+            <span class="en">The significance of Yue Shi Wen Shu operates on at least four levels.</span>
+        </p>
+
+        <div class="sig-block">
+            <p>
+                <span class="zh"><strong>作为清末金石学的最后丰碑。</strong>清代是中国金石学的鼎盛期，从阮元到孙诒让，从王国维到罗振玉，这一学术传统在晚清达到巅峰。刘心源的六十卷著作（乐石四十卷+吉金二十卷）是这一传统最后的大规模个人著作之一。郭沫若和王国维——二十世纪最重要的两位古文字学家——都在其著作中频繁引用他的考释。</span>
+                <span class="en"><strong>As the last monument of Qing epigraphy.</strong> The Qing dynasty was the golden age of Chinese epigraphy, from Ruan Yuan to Sun Yirang, from Wang Guowei to Luo Zhenyu. Liu Xinyuan's sixty combined volumes represent one of the last large-scale individual works in this tradition. Guo Moruo and Wang Guowei — the two most important paleographers of the twentieth century — both cited his scholarship frequently.</span>
+            </p>
+        </div>
+
+        <div class="sig-block">
+            <p>
+                <span class="zh"><strong>作为写刻本的书法与文献双重价值。</strong>这不是一部机器印刷品，而是一部用毛笔写成的书。当它被OCR数字化为ctext.org上的文本时，刘心源四十年功力凝聚的笔迹——那些以魏碑体书写的考释注文——被彻底抹去了。纸质原本承载的维度，远超数字副本所能传达。</span>
+                <span class="en"><strong>As a hand-written woodblock edition with dual value.</strong> This is not a machine-printed book. It is a book written by brush. When it was digitized into OCR text on ctext.org, Liu's calligraphy — those commentary annotations written in Wei stele style, embodying forty years of mastery — was completely erased. The physical original carries dimensions that no digital surrogate can convey.</span>
+            </p>
+        </div>
+
+        <div class="sig-block">
+            <p>
+                <span class="zh"><strong>作为120年从未再版的孤品。</strong>姊妹篇《吉金文述》已在2018年获得影印再版，而《乐石文述》至今没有。目前已知全球仅有11家机构藏有此书的清写刻本原刻。每一部的存亡，都直接关系到这部著作的存续。</span>
+                <span class="en"><strong>As a work unreprinted for over 120 years.</strong> The sister work was reprinted in 2018. This one has not been. Only 11 institutions worldwide are known to hold the original Qing woodblock edition. The survival of each copy directly determines the survival of the work itself.</span>
+            </p>
+        </div>
+
+        <div class="sig-block">
+            <p>
+                <span class="zh"><strong>作为UCLA的责任。</strong>在这11部中，UCLA东亚图书馆持有其一。保存、研究、数字化这部著作，不仅是图书馆的日常工作，更是对一个金石学者四十年心血的回应。</span>
+                <span class="en"><strong>As UCLA's responsibility.</strong> Among these 11 copies, UCLA's East Asian Library holds one. Preserving, studying, and digitizing this work is not just routine library work — it is a response to forty years of one scholar's devotion.</span>
+            </p>
+        </div>
+
+        <div class="closing-quote">
+            <span class="zh">一个出生在被洪水冲毁的房子里的人，一路从寒门登上翰林殿堂、地方衙门、乃至民国省府。他用四十年攀崖拓碑、考释铭文，因为他懂得——王朝会崩塌，但刻在石头上的字会留下来。</span>
+            <span class="en">A man born in a house destroyed by floods rose from poverty to the Hanlin Academy, to provincial office, to the governor's mansion. He spent forty years climbing cliffs, making rubbings, and deciphering inscriptions — because he understood that empires fall, but the words carved in stone endure.</span>
+        </div>
+    </div>
+</section>
+
+<!-- ==================== MODULE 10: FOOTER ==================== -->
+<footer class="site-footer">
+    <div style="margin-bottom: 2rem;">
+        <h4 style="color: #999; margin-bottom: 1rem;">
+            <span class="zh">主要参考来源</span>
+            <span class="en">Primary Sources</span>
+        </h4>
+        <ol class="sources-list">
+            <li><span class="zh">维基百科"刘心源"词条</span><span class="en">Wikipedia: "Liu Xinyuan"</span></li>
+            <li><span class="zh">百度百科"刘心源"词条</span><span class="en">Baidu Baike: "Liu Xinyuan"</span></li>
+            <li><span class="zh">湖北省政协文史资料：《从满清臬台到民国省长》</span><span class="en">Hubei CPPCC Historical Materials</span></li>
+            <li><span class="zh">荆州市人民政府网</span><span class="en">Jingzhou Municipal Government</span></li>
+            <li><span class="zh">中国哲学书电子化计划 ctext.org</span><span class="en">Chinese Text Project ctext.org</span></li>
+            <li><span class="zh">Internet Archive: Getty Research Institute藏本扫描</span><span class="en">Internet Archive: Getty Research Institute scan</span></li>
+            <li>WorldCat.org <span class="zh">全球馆藏检索</span><span class="en">global holdings search</span></li>
+            <li><span class="zh">国学大师网 guoxuedashi.net</span><span class="en">guoxuedashi.net</span></li>
+            <li><span class="zh">敦煌学信息资源库（洪湖博物馆石鼓文刻石报告）</span><span class="en">Dunhuang Studies Database (Honghu Museum stone tablet report)</span></li>
+        </ol>
+    </div>
+
+    <p style="margin-bottom: 0.8rem; color: #999;">
+        <span class="zh">UCLA 数字人文项目 | CHIN186 | 研究与制作：Judy Jiang</span>
+        <span class="en">UCLA Digital Humanities Project | CHIN186 | Research &amp; Design: Judy Jiang</span>
+    </p>
+
+    <p style="margin-bottom: 1.5rem;">
+        <span class="zh">感谢UCLA东亚图书馆（Richard C. Rudolph East Asian Library）提供原书访问。</span>
+        <span class="en">With thanks to UCLA's Richard C. Rudolph East Asian Library for access to the original volume.</span>
+    </p>
+
+    <div class="footer-nav">
+        <span class="zh">
+            <a href="#book">书籍</a> · <a href="#author">作者</a> · <a href="#timeline">年表</a> · <a href="#structure">体系</a> · <a href="#provenance">流转</a> · <a href="#workspace">工作台</a> · <a href="#game">猜字</a> · <a href="#significance">意义</a>
+        </span>
+        <span class="en">
+            <a href="#book">Book</a> · <a href="#author">Author</a> · <a href="#timeline">Timeline</a> · <a href="#structure">Structure</a> · <a href="#provenance">Provenance</a> · <a href="#workspace">Workspace</a> · <a href="#game">Game</a> · <a href="#significance">Significance</a>
+        </span>
+    </div>
+</footer>
+
+<script>
+    // --- 0. Language Toggle State ---
+    let currentLang = 'zh';
+
+    function toggleLanguage() {
+        const body = document.body;
+        const btn = document.getElementById('langToggleBtn');
+        if (currentLang === 'zh') {
+            body.classList.remove('lang-zh');
+            body.classList.add('lang-en');
+            btn.innerText = '中文';
+            currentLang = 'en';
+        } else {
+            body.classList.remove('lang-en');
+            body.classList.add('lang-zh');
+            btn.innerText = 'English';
+            currentLang = 'zh';
+        }
+        renderQuestionText();
+    }
+
+    // --- Game Logic (PRESERVED EXACTLY) ---
+    const gameData = [
+        {
+            img: "00000103.jpg", box: { top: "18%", left: "10%", width: "80%", height: "70%" }, answer: 1,
+            zh: { options: ["鸟 (Bird)", "帝 (Emperor)", "水 (Water)"], res: "<strong>【帝】</strong> - 刘心源破解了这个宏大且对称的图腾。尽管它看起来像道教符箓或飞鸟（鸟虫篆），但这其实是代表上古最高神权的\u201c帝\u201d字。" },
+            en: { options: ["鸟 (Bird)", "帝 (Emperor)", "水 (Water)"], res: "<strong>【帝】 (Emperor)</strong> - Liu decoded this majestic, symmetrical totem. Despite looking like a Daoist talisman or a bird, it is the character for 'Di' (Emperor), representing supreme ancient divine power." }
+        },
+        {
+            img: "00000041.jpg", box: { top: "33%", left: "39%", width: "16%", height: "22%" }, answer: 2,
+            zh: { options: ["网 (Net)", "鼎 (Cauldron)", "車 (Chariot)"], res: "<strong>【車】</strong> - 它不仅是个字，更是一张古代工程图纸！刘心源的考据将其完美拆解为车轮、车轴和车厢，记录了周代物质文化。" },
+            en: { options: ["网 (Net)", "鼎 (Cauldron)", "車 (Chariot)"], res: "<strong>【車】 (Chariot)</strong> - It's not just a word; it's an ancient engineering blueprint! Liu's analysis deconstructs it into wheels, axles, and carriages, recording Zhou material culture." }
+        },
+        {
+            img: "00000035.jpg", box: { top: "45%", left: "55%", width: "22%", height: "40%" }, answer: 0,
+            zh: { options: ["马 (Horse)", "鹿 (Deer)", "虎 (Tiger)"], res: "<strong>【马】</strong> - （原图中为\u201c駞\u201d字的马字旁）。注意原石刻上狂放的鬃毛与四蹄的动感。先秦工匠用刻刀完美定格了战马奔腾的形态。" },
+            en: { options: ["马 (Horse)", "鹿 (Deer)", "虎 (Tiger)"], res: "<strong>【马】 (Horse)</strong> - Notice the wild mane and the dynamic hooves. Pre-Qin artisans used chisels to perfectly freeze the galloping form of the warhorse in stone." }
+        }
+    ];
+    let currentQ = 0;
+    let isAnswered = false;
+
+    function positionBox() {
+        const q = gameData[currentQ];
+        const img = document.getElementById('gameImg');
+        const wrapper = img.parentElement;
+        const tBox = document.getElementById('targetBox');
+        const imgRect = img.getBoundingClientRect();
+        const wrapperRect = wrapper.getBoundingClientRect();
+        const offsetX = imgRect.left - wrapperRect.left;
+        const offsetY = imgRect.top - wrapperRect.top;
+        const top    = offsetY + (parseFloat(q.box.top)    / 100) * imgRect.height;
+        const left   = offsetX + (parseFloat(q.box.left)   / 100) * imgRect.width;
+        const width  =           (parseFloat(q.box.width)  / 100) * imgRect.width;
+        const height =           (parseFloat(q.box.height) / 100) * imgRect.height;
+        tBox.style.top    = top    + 'px';
+        tBox.style.left   = left   + 'px';
+        tBox.style.width  = width  + 'px';
+        tBox.style.height = height + 'px';
+    }
+
+    function loadQuestion() {
+        isAnswered = false;
+        const q = gameData[currentQ];
+        const img = document.getElementById('gameImg');
+        document.getElementById('resolutionPanel').style.display = 'none';
+        document.getElementById('targetBox').style.boxShadow = "0 0 0 9999px rgba(0,0,0,0.65)";
+        img.onload = () => { positionBox(); };
+        if (img.complete && img.src.includes(q.img)) {
+            positionBox();
+        }
+        img.src = q.img;
+        renderQuestionText();
+    }
+
+    function renderQuestionText() {
+        const q = gameData[currentQ];
+        const grid = document.getElementById('optionsGrid');
+        grid.innerHTML = '';
+        q[currentLang].options.forEach((opt, idx) => {
+            const btn = document.createElement('button');
+            btn.className = 'btn-option';
+            btn.innerText = opt;
+            if (isAnswered) {
+                btn.style.pointerEvents = 'none';
+                if (idx === q.answer) btn.classList.add('correct');
+            } else {
+                btn.onclick = () => checkAnswer(idx, btn);
+            }
+            grid.appendChild(btn);
+        });
+        if (isAnswered) {
+            document.getElementById('resText').innerHTML = q[currentLang].res;
+            document.getElementById('resTitle').innerText = currentLang === 'zh' ? '正确！(Correct!)' : 'Correct!';
+        }
+    }
+
+    function checkAnswer(idx, btn) {
+        const q = gameData[currentQ];
+        if (idx === q.answer) {
+            isAnswered = true;
+            btn.classList.add('correct');
+            document.querySelectorAll('.btn-option').forEach(b => b.style.pointerEvents = 'none');
+            document.getElementById('targetBox').style.boxShadow = "none";
+            document.getElementById('resText').innerHTML = q[currentLang].res;
+            document.getElementById('resTitle').innerText = currentLang === 'zh' ? '正确！(Correct!)' : 'Correct!';
+            document.getElementById('resolutionPanel').style.display = 'block';
+        } else {
+            btn.classList.add('wrong');
+            setTimeout(() => btn.classList.remove('wrong'), 500);
+        }
+    }
+
+    function nextQuestion() {
+        currentQ = (currentQ + 1) % gameData.length;
+        loadQuestion();
+    }
+
+    // --- Init All ---
+    document.addEventListener('DOMContentLoaded', () => {
+        // Parallax scroll for hero
+        window.addEventListener('scroll', () => {
+            const scrollPos = window.scrollY;
+            if(scrollPos < window.innerHeight) {
+                const heroBg = document.getElementById('heroBg');
+                if (heroBg) heroBg.style.transform = `scale(${1.05 + scrollPos * 0.0005})`;
+            }
+        });
+        loadQuestion();
+        window.addEventListener('resize', () => { if (gameData[currentQ]) positionBox(); });
+    });
+</script>
+</body>
+</html>
